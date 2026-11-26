@@ -1,0 +1,156 @@
+.matches-page {
+  margin: 0;
+  background: #f4f7fb;
+  color: #203047;
+  font-family: Arial, sans-serif;
+  line-height: 1.6;
+}
+
+.matches-page * {
+  box-sizing: border-box;
+}
+
+.matches-page .container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 20px;
+}
+
+.matches-page h1,
+.matches-page h2 {
+  line-height: 1.3;
+}
+
+.matches-page h1 {
+  margin: 6px 0;
+  font-size: 34px;
+}
+
+.matches-page .eyebrow {
+  color: #16685c;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.matches-page .panel,
+.matches-page .match-card {
+  margin-top: 22px;
+  padding: 24px;
+  background: white;
+  border: 1px solid #dce4ef;
+  border-radius: 14px;
+}
+
+.matches-page label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+.matches-page .lookup-row {
+  display: flex;
+  gap: 12px;
+}
+
+.matches-page input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #aab8c9;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.matches-page button {
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #16685c;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.matches-page button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.matches-page .badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: #fff1cf;
+  color: #755000;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.matches-page .match-card h2 {
+  margin-bottom: 16px;
+  font-size: 21px;
+}
+
+.matches-page dl {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px 16px;
+}
+
+.matches-page dt {
+  font-weight: bold;
+}
+
+.matches-page dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.matches-page .notice {
+  padding: 12px 16px;
+  background: #eef5fb;
+  border-radius: 8px;
+}
+
+.matches-page .error {
+  color: #b42318;
+}
+
+@media (max-width: 600px) {
+  .matches-page .lookup-row {
+    flex-direction: column;
+  }
+
+  .matches-page dl {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .matches-page dd {
+    margin-bottom: 12px;
+  }
+}
+
+.matches-page .review-form {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dce4ef;
+}
+
+.matches-page .review-form select,
+.matches-page .review-form textarea {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid #aab8c9;
+  border-radius: 8px;
+  background: white;
+  color: #203047;
+  font: inherit;
+}
+
+.matches-page .review-form textarea {
+  resize: vertical;
+}

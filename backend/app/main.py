@@ -1,0 +1,24 @@
+from fastapi import FastAPI
+
+from .api.matches import router as matches_router
+
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
+
+app = FastAPI(title="Personalized FDA Food-Recall System")
+
+app.include_router(matches_router)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+
+app.mount(
+    "/frontend",
+    StaticFiles(directory=str(FRONTEND_DIR)),
+    name="frontend",
+)

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recall Matching Results</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/matches.js" defer></script>
+</head>
+
+<body class="matches-page">
+  <main class="container">
+    <header>
+      <p class="eyebrow">FOOD RECALL CHECKER</p>
+      <h1>Matching results</h1>
+      <p>View saved recall candidates and the evidence behind each result.</p>
+    </header>
+
+    <form id="lookup-form" class="panel">
+      <label for="run-id">Matching Run ID</label>
+      <div class="lookup-row">
+        <input
+          id="run-id"
+          name="run_id"
+          placeholder="Enter a saved Run ID"
+          pattern="[0-9a-f]{32}"
+          maxlength="32"
+          required
+        >
+        <button id="load-button" type="submit">View results</button>
+      </div>
+    </form>
+
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <section id="summary" class="panel" hidden></section>
+
+    <section id="results" aria-label="Recall candidates"></section>
+  </main>
+</body>
+</html>
