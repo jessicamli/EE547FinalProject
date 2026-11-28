@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add a Food Item</title>
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- ZXing decodes barcodes in the browser -->
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/barcode.js" defer></script>
+  <script src="js/food-items.js" defer></script>
+</head>
+
+<body class="lookup-page">
+  <main class="container">
+    <header>
+      <h1>Food Recall Checker</h1>
+      <p>Scan the barcode on the package or type its digits to look up the product.</p>
+    </header>
+
+    <!-- Option 1: Upload a photo or scan live with the camera. -->
+    <section class="panel">
+      <h2>Scan a barcode</h2>
+
+      <div class="button-row">
+        <!-- On phones, capture="environment" opens the back camera. -->
+        <label class="button" for="photo-input">Upload a photo</label>
+        <input
+          id="photo-input"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+        >
+
+        <button id="camera-button" type="button">Scan with camera</button>
+        <button id="stop-camera-button" type="button" class="secondary" hidden>
+          Stop camera
+        </button>
+      </div>
+
+      <video id="camera-preview" muted playsinline hidden></video>
+      <img id="photo-preview" alt="Selected barcode photo" hidden>
+
+      <p id="scan-message" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- Option 2: type the barcode (scans also fill this in so users can check the digits) -->
+    <form id="barcode-form" class="panel">
+      <label for="barcode-input">Barcode (UPC-A or EAN-13)</label>
+      <div class="lookup-row">
+        <input
+          id="barcode-input"
+          name="barcode"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="e.g. 012345678905"
+          maxlength="17"
+          required
+        >
+        <button id="lookup-button" type="submit">Look up product</button>
+      </div>
+      <p class="hint">12 digits for UPC-A or 13 digits for EAN-13. Spaces and dashes are okay.</p>
+    </form>
+
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <!-- Filled in by food-items.js after a successful lookup -->
+    <section id="product-result" class="panel" hidden></section>
+  </main>
+</body>
+</html>
