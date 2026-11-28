@@ -117,3 +117,23 @@ class RecallMatch(Base):
             name="uq_recall_matches_run_recall",
         ),
     )
+
+class MatchingTask(Base):
+    __tablename__ = "matching_tasks"
+
+    id = Column(Text, primary_key=True)
+    payload = Column(JSONB, nullable=False)
+    status = Column(Text, nullable=False, default="queued")
+    error_message = Column(Text, nullable=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )

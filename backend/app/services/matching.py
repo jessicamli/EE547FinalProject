@@ -1,7 +1,6 @@
-"""Rank recall candidates using pretrained text embeddings.
+"""Rank recall candidates using embeddings and structured evidence.
 
-This version performs text matching only.
-It does not verify lot codes or save match results to PostgreSQL.
+Supports lot-code checks and atomic PostgreSQL result persistence.
 """
 
 import argparse
@@ -383,31 +382,40 @@ def find_matches(food_item, top_k=5, limit=None):
 
     return document
 
-def save_matching_results(document):
-    """Save one execution and its candidates in a single transaction."""
+def save_matching_results(document, run_id=None):
+    """Save results atomically; reuse an existing run without overwriting it."""
+    from sqlalchemy.dialects.postgresql import insert
+
     from ..database import engine
     from ..models import MatchingRun, RecallMatch
 
-    # Initial development setup only.
-    # Later schema changes should use migrations.
     MatchingRun.__table__.create(bind=engine, checkfirst=True)
     RecallMatch.__table__.create(bind=engine, checkfirst=True)
 
-    run_id = uuid4().hex
+    run_id = run_id or uuid4().hex
 
     with SessionLocal.begin() as session:
-        session.add(
-            MatchingRun(
+        statement = (
+            insert(MatchingRun)
+            .values(
                 id=run_id,
                 food_snapshot=document["food_item"],
                 model_name=document["model"],
                 matching_method=document["matching_method"],
                 search_scope=document["search_scope"],
             )
+            .on_conflict_do_nothing(
+                index_elements=["id"],
+            )
+            .returning(MatchingRun.id)
         )
 
-        # Insert the parent execution before its candidate records.
-        session.flush()
+        inserted_id = session.execute(statement).scalar_one_or_none()
+
+        if inserted_id is None:
+            # A previous attempt already saved this run and its candidates.
+            # Preserve all existing results and manual reviews.
+            return run_id
 
         for match in document["matches"]:
             session.add(

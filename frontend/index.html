@@ -11,6 +11,7 @@
   <script src="js/api.js" defer></script>
   <script src="js/barcode.js" defer></script>
   <script src="js/food-items.js" defer></script>
+  <script src="js/matching-submit.js" defer></script>
 </head>
 
 <body class="lookup-page">
@@ -69,6 +70,12 @@
 
     <!-- Filled in by food-items.js after a successful lookup -->
     <section id="product-result" class="panel" hidden></section>
+    <section
+      id="matching-task"
+      class="panel"
+      aria-label="Matching task status"
+      hidden
+    ></section>
   </main>
 </body>
 </html>

@@ -307,3 +307,27 @@
     margin-bottom: 12px;
   }
 }
+
+.lookup-page .matching-submit-form {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dce4ef;
+}
+
+.lookup-page .matching-submit-form input[type="text"] {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0 16px;
+  padding: 10px;
+  font: inherit;
+}
+
+.lookup-page .matching-submit-form label {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.lookup-page #matching-task {
+  overflow-wrap: anywhere;
+}

@@ -95,7 +95,9 @@ function renderProduct(data) {
   );
   productResult.append(source);
 
-  productResult.hidden = false; // show the panel
+  window.attachMatchingForm(productResult, product);
+
+  productResult.hidden = false;
 }
 
 // Looking up a barcode (typed, photo, or camera)
