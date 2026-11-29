@@ -239,6 +239,59 @@ def check_package_size(package_size, description):
     }
 
 
+def check_product_name(product_name, description):
+    """Report lexical support without confirming product identity."""
+    def words(value):
+        return re.findall(
+            r"\w+",
+            str(value or "").casefold(),
+        )
+
+    name_words = words(product_name)
+    description_words = words(description)
+
+    if not name_words:
+        return {
+            "status": "missing_user_name",
+            "explanation": "The user has not provided a product name.",
+        }
+
+    expected = set(name_words)
+    present = set(description_words)
+
+    matched = sorted(expected & present)
+    missing = sorted(expected - present)
+
+    phrase_found = (
+        f" {' '.join(name_words)} "
+        in f" {' '.join(description_words)} "
+    )
+
+    status = (
+        "mentioned"
+        if phrase_found
+        else "partial" if matched else "unknown"
+    )
+
+    explanation = (
+        "The normalized product-name phrase appears in the recall "
+        "description; this does not confirm product identity."
+        if phrase_found
+        else "The complete product-name phrase was not found. "
+        "Review missing words, flavor, and product type."
+    )
+
+    if missing:
+        explanation += f" Missing name words: {', '.join(missing)}."
+
+    return {
+        "status": status,
+        "token_coverage": round(len(matched) / len(expected), 4),
+        "matched_tokens": matched,
+        "missing_tokens": missing,
+        "explanation": explanation,
+    }
+
 def build_evidence(food_item, record):
     return {
         "brand": check_brand(
@@ -252,6 +305,10 @@ def build_evidence(food_item, record):
         "lot": check_lot_code(
             food_item.get("lot_code"),
             record["code_info"],
+        ),
+        "product_name": check_product_name(
+            food_item.get("product_name"),
+            record["product_description"],
         ),
     }
 
@@ -276,13 +333,22 @@ def calculate_ranking_score(similarity, evidence):
     score = similarity + sum(adjustments.values())
     return score, adjustments
 
-def find_matches(food_item, top_k=5, limit=None):
+def find_matches(food_item, top_k=5, limit=None, min_similarity=None):
     """Return ranked candidates, not confirmed affected products."""
     if top_k < 1:
         raise ValueError("top_k must be greater than zero.")
 
     if limit is not None and limit < 1:
         raise ValueError("limit must be greater than zero.")
+
+    if min_similarity is not None:
+        if (
+            not math.isfinite(min_similarity)
+            or not -1.0 <= min_similarity <= 1.0
+        ):
+            raise ValueError(
+                "min_similarity must be a finite number between -1 and 1."
+            )
 
     food_text = build_food_text(food_item)
     recalls = load_recalls(limit=limit)
@@ -295,8 +361,10 @@ def find_matches(food_item, top_k=5, limit=None):
             "status": "Ongoing",
             "limit": limit,
             "compared_count": len(recalls),
+            "min_similarity": min_similarity,
+            "eligible_count": 0,
         },
-        "matching_method": "text_similarity_with_lot_evidence",
+        "matching_method": "text_similarity_with_structured_evidence",
         "matches": [],
     }
 
@@ -332,9 +400,15 @@ def find_matches(food_item, top_k=5, limit=None):
 
     # Use recall_number to make tied scores deterministic.
     candidates = []
-
     for index, record in enumerate(recalls):
         similarity = float(scores[index])
+
+        if (
+            min_similarity is not None
+            and similarity < min_similarity
+        ):
+            continue
+
         evidence = build_evidence(food_item, record)
         ranking_score, adjustments = calculate_ranking_score(
             similarity,
@@ -358,6 +432,7 @@ def find_matches(food_item, top_k=5, limit=None):
             "review_status": "needs_review",
         })
 
+    document["search_scope"]["eligible_count"] = len(candidates)
     candidates.sort(
         key=lambda candidate: (
             -candidate["ranking_score"],
@@ -440,6 +515,12 @@ def main():
     parser.add_argument("--lot-code", default="")
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument(
+        "--min-similarity",
+        type=float,
+        default=None,
+        help="Optional cosine-similarity cutoff between -1 and 1.",
+    )
+    parser.add_argument(
         "--limit",
         type=int,
         help="Compare only the latest N ongoing recall records.",
@@ -474,6 +555,7 @@ def main():
         food_item,
         top_k=args.top_k,
         limit=args.limit,
+        min_similarity=args.min_similarity,
     )
 
     if args.save_db:
@@ -490,6 +572,19 @@ def main():
         file.write("\n")
 
     print(f"\nCompared recalls: {document['search_scope']['compared_count']}")
+
+    print(
+        f"Candidates passing filter: "
+        f"{document['search_scope']['eligible_count']}"
+    )
+    print(f"Candidates returned: {len(document['matches'])}")
+
+    if not document["matches"]:
+        print(
+            "No candidates passed the current search settings. "
+            "This does not establish that the product is unaffected."
+        )
+
 
     for match in document["matches"]:
         print(

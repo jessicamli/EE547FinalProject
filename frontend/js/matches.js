@@ -19,6 +19,8 @@ const statusLabels = {
   needs_review: "Needs review",
   confirmed: "Confirmed match",
   rejected: "Rejected match",
+  partial: "Partial name overlap",
+  missing_user_name: "Product name not provided",
 };
 
 function displayValue(value) {
@@ -128,6 +130,12 @@ function renderMatch(match, runId) {
   addField(fields, "Recall lot details", match.code_info);
   addField(fields, "Text similarity", formatScore(match.similarity_score));
   addField(fields, "Ranking score", formatScore(match.ranking_score));
+
+  addField(
+    fields,
+    "Product name evidence",
+    describeEvidence(match.evidence?.product_name)
+  );
 
   addField(
     fields,
