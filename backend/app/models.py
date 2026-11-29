@@ -122,6 +122,14 @@ class MatchingTask(Base):
     __tablename__ = "matching_tasks"
 
     id = Column(Text, primary_key=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=True,
+        index=True,
+    )
+
     payload = Column(JSONB, nullable=False)
     status = Column(Text, nullable=False, default="queued")
     error_message = Column(Text, nullable=True)

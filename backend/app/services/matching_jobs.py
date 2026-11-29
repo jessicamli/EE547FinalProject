@@ -7,19 +7,25 @@ from ..database import SessionLocal
 from ..models import MatchingRun, MatchingTask
 
 
-def register_task(job_id, payload):
+def register_task(job_id, payload, *, user_id=None):
     with SessionLocal.begin() as session:
         session.execute(
             insert(MatchingTask)
             .values(
                 id=job_id,
                 payload=payload,
+                user_id=user_id,
                 status="queued",
             )
             .on_conflict_do_nothing(index_elements=["id"])
         )
 
         task = session.get(MatchingTask, job_id)
+
+        # Web submissions cannot reuse another user's task ID.
+        # Existing tasks without an owner cannot be claimed.
+        if user_id is not None and task.user_id != user_id:
+            raise ValueError("This job ID is not available.")
 
         if task.payload != payload:
             raise ValueError(

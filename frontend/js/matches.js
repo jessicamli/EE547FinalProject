@@ -105,7 +105,7 @@ function renderSummary(data) {
   summary.hidden = false;
 }
 
-function renderMatch(match, runId) {
+function renderMatch(match, runId, viewerRole) {
   const card = createElement("article", undefined, "match-card");
 
   card.append(
@@ -156,7 +156,26 @@ function renderMatch(match, runId) {
   );
 
   card.append(fields);
-  addReviewForm(card, match, runId);
+    if (viewerRole === "admin") {
+    const consumer = match.consumer_feedback;
+
+    card.append(createElement("h3", "Consumer feedback"));
+
+    const feedbackFields = createElement("dl");
+    addField(feedbackFields, "Assessment", consumer?.status);
+    addField(feedbackFields, "Explanation", consumer?.note);
+    addField(feedbackFields, "Submitted at", consumer?.submitted_at);
+    card.append(feedbackFields);
+
+    addReviewForm(card, match, runId);
+  } else {
+    const reviewFields = createElement("dl");
+    addField(reviewFields, "Administrator review notes", match.review_note);
+    addField(reviewFields, "Reviewed at", match.reviewed_at);
+    card.append(reviewFields);
+
+    addFeedbackForm(card, match, runId);
+  }
   results.append(card);
 }
 
@@ -196,7 +215,9 @@ async function loadResults(runId) {
     }
 
     renderSummary(data);
-    data.matches.forEach((match) => renderMatch(match, data.run_id));
+    data.matches.forEach((match) =>
+      renderMatch(match, data.run_id, data.viewer_role)
+    );
 
     message.textContent = data.matches.length
       ? `Loaded ${data.matches.length} recall candidates.`
@@ -361,4 +382,136 @@ function addReviewForm(card, match, runId) {
   });
 
   card.append(reviewForm);
+}
+
+function addFeedbackForm(card, match, runId) {
+  const feedbackForm = createElement("form", undefined, "review-form");
+  const saved = match.consumer_feedback || {};
+
+  const heading = createElement("h3", "Your feedback");
+  const hint = createElement(
+    "p",
+    "Compare the candidate with your package. Your feedback is separate " +
+      "from the administrator's review."
+  );
+
+  const statusId = `feedback-status-${match.match_id}`;
+  const noteId = `feedback-note-${match.match_id}`;
+
+  const statusLabel = createElement("label", "Your assessment");
+  statusLabel.htmlFor = statusId;
+
+  const select = createElement("select");
+  select.id = statusId;
+
+  for (const [value, label] of [
+    ["unsure", "I'm not sure"],
+    ["possible_match", "This may match my product"],
+    ["not_match", "This does not match my product"],
+  ]) {
+    const option = createElement("option", label);
+    option.value = value;
+    select.append(option);
+  }
+
+  select.value = saved.status || "unsure";
+
+  const noteLabel = createElement("label", "Explanation");
+  noteLabel.htmlFor = noteId;
+
+  const notes = createElement("textarea");
+  notes.id = noteId;
+  notes.rows = 3;
+  notes.maxLength = 2000;
+  notes.required = true;
+  notes.placeholder =
+    "Explain using the product name, brand, size, or lot code.";
+  notes.value = saved.note || "";
+
+  const button = createElement("button", "Submit feedback");
+  button.type = "submit";
+
+  const message = createElement("p");
+  message.setAttribute("role", "status");
+  message.setAttribute("aria-live", "polite");
+
+  if (saved.submitted_at) {
+    message.textContent =
+      `Last submitted: ${new Date(saved.submitted_at).toLocaleString()}`;
+  }
+
+  feedbackForm.append(
+    heading,
+    hint,
+    statusLabel,
+    select,
+    noteLabel,
+    notes,
+    button,
+    message
+  );
+
+  feedbackForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const note = notes.value.trim();
+    message.className = "";
+
+    if (!note) {
+      message.textContent = "Please explain your feedback.";
+      message.className = "error";
+      notes.focus();
+      return;
+    }
+
+    button.disabled = true;
+    select.disabled = true;
+    notes.disabled = true;
+    message.textContent = "Saving feedback...";
+
+    try {
+      const response = await fetch(
+        `/matching-runs/${encodeURIComponent(runId)}` +
+          `/matches/${match.match_id}/feedback`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            feedback_status: select.value,
+            feedback_note: note,
+          }),
+        }
+      );
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data?.detail === "string"
+            ? data.detail
+            : `Unable to save feedback (HTTP ${response.status}).`
+        );
+      }
+
+      match.consumer_feedback = data.consumer_feedback;
+
+      message.textContent =
+        `Feedback saved: ${
+          new Date(data.consumer_feedback.submitted_at).toLocaleString()
+        }`;
+    } catch (error) {
+      message.textContent =
+        `${error.message} Reload the results to check whether it was saved.`;
+      message.className = "error";
+    } finally {
+      button.disabled = false;
+      select.disabled = false;
+      notes.disabled = false;
+    }
+  });
+
+  card.append(feedbackForm);
 }

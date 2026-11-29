@@ -1,10 +1,18 @@
 """Local development APIs for submitting and checking matching jobs."""
 
 import logging
+"""APIs for submitting and checking matching jobs."""
 
-from fastapi import APIRouter, HTTPException, Path
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
+from ..auth import get_current_user
+from ..database import get_db
+from ..models import User
+from ..services.matching_access import require_task_access
 from ..services.matching_jobs import (
     get_task_payload,
     get_task_status,
@@ -53,7 +61,10 @@ def dispatch_task(job_id, payload):
 
 
 @router.post("", status_code=202)
-def create_matching_job(body: MatchingRequest):
+def create_matching_job(
+    body: MatchingRequest,
+    user: User = Depends(get_current_user),
+):
     if not body.product_name.strip():
         raise HTTPException(
             status_code=422,
@@ -74,7 +85,7 @@ def create_matching_job(body: MatchingRequest):
     }
 
     try:
-        register_task(body.job_id, payload)
+        register_task(body.job_id, payload, user_id=user.id)
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error))
 
@@ -89,7 +100,10 @@ def create_matching_job(body: MatchingRequest):
 @router.get("/{job_id}")
 def read_matching_job(
     job_id: str = Path(pattern=r"^[0-9a-f]{32}$"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
+    require_task_access(db, job_id, user)
     task = get_task_status(job_id)
 
     if task is None:
@@ -104,7 +118,10 @@ def read_matching_job(
 @router.post("/{job_id}/retry-submission", status_code=202)
 def retry_submission(
     job_id: str = Path(pattern=r"^[0-9a-f]{32}$"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
+    require_task_access(db, job_id, user)
     task = get_task_status(job_id)
 
     if task is None:

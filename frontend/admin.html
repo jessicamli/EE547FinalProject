@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feedback review — Food Recall Checker</title>
+  <link rel="stylesheet" href="./css/styles.css">
+  <script src="./js/admin.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p>FOOD RECALL CHECKER</p>
+      <h1>Consumer feedback</h1>
+      <p>Review consumer feedback against the product and recall details.</p>
+      <p><a href="./index.html">Back to home</a></p>
+    </header>
+
+    <section class="match-card">
+      <label for="feedback-view">Show</label>
+      <select id="feedback-view">
+        <option value="pending">Pending review</option>
+        <option value="all">All feedback</option>
+      </select>
+      <button id="refresh-button" type="button">Refresh</button>
+    </section>
+
+    <p id="admin-message" role="status" aria-live="polite"></p>
+    <section id="feedback-list" aria-label="Consumer feedback"></section>
+
+    <div class="button-row">
+      <button id="previous-button" type="button" disabled>Previous</button>
+      <button id="next-button" type="button" disabled>Next</button>
+    </div>
+  </main>
+</body>
+</html>
