@@ -17,6 +17,11 @@
 <body class="lookup-page">
   <main class="container">
     <header>
+      <!-- Filled in by food-items.js once the login check passes -->
+      <div class="user-bar">
+        <span id="user-email"></span>
+        <button id="logout-button" type="button" class="secondary">Log out</button>
+      </div>
       <h1>Food Recall Checker</h1>
       <p>Scan the barcode on the package or type its digits to look up the product.</p>
     </header>
@@ -76,6 +81,13 @@
       aria-label="Matching task status"
       hidden
     ></section>
+    
+    <!-- Digital pantry: every product this user has saved -->
+    <section class="panel">
+      <h2>My pantry</h2>
+      <p id="pantry-message" role="status" aria-live="polite"></p>
+      <ul id="pantry-list" class="pantry-list"></ul>
+    </section>
   </main>
 </body>
 </html>

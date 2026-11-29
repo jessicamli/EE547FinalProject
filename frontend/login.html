@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · Food Recall Checker</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/api.js" defer></script>
+  <script src="js/login.js" defer></script>
+</head>
+
+<!-- Same styles as add-item page (.lookup-page) so they match -->
+<body class="lookup-page">
+  <main class="container narrow">
+    <header>
+      <h1>Food Recall Checker</h1>
+      <p>Log in to see your pantry and check it against FDA food recalls.</p>
+    </header>
+
+    <!-- Existing users -->
+    <form id="login-form" class="panel">
+      <h2>Log in</h2>
+
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" autocomplete="email" required>
+
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" autocomplete="current-password" required>
+
+      <button id="login-button" type="submit">Log in</button>
+      <p id="login-message" role="status" aria-live="polite"></p>
+    </form>
+
+    <!-- New users (always creates a consumer account) -->
+    <form id="register-form" class="panel">
+      <h2>Create an account</h2>
+
+      <label for="register-email">Email</label>
+      <input id="register-email" type="email" autocomplete="email" required>
+
+      <label for="register-password">Password</label>
+      <input
+        id="register-password"
+        type="password"
+        autocomplete="new-password"
+        minlength="8"
+        required
+      >
+      <p class="hint">At least 8 characters.</p>
+
+      <label for="register-confirm">Confirm password</label>
+      <input
+        id="register-confirm"
+        type="password"
+        autocomplete="new-password"
+        minlength="8"
+        required
+      >
+
+      <button id="register-button" type="submit">Create account</button>
+      <p id="register-message" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+</body>
+</html>

@@ -331,3 +331,61 @@
 .lookup-page #matching-task {
   overflow-wrap: anywhere;
 }
+
+/* For login page (login.html) and pantry */
+.lookup-page .container.narrow {
+  max-width: 480px;
+}
+
+/* Login inputs */
+.lookup-page .narrow input {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.lookup-page .narrow .hint {
+  margin: -8px 0 16px;
+}
+
+.lookup-page .user-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  color: #5b6b80;
+  font-size: 14px;
+}
+
+.lookup-page .user-bar button {
+  padding: 6px 14px;
+}
+
+.lookup-page #product-result > button {
+  margin-top: 8px;
+}
+
+/* Pantry list */
+.lookup-page .pantry-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* For saved product: details on the left, Delete on the right */
+.lookup-page .pantry-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid #dce4ef;
+}
+
+/* Brand, size, barcode, date line under the name */
+.lookup-page .pantry-details {
+  margin: 2px 0 0;
+  color: #5b6b80;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

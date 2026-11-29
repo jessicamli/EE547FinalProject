@@ -1,8 +1,6 @@
 "use strict";
 
-// Connect the barcode inputs on index.html to the product lookup
-// EDITING NOTE: Saving and editing food items will be added here next!!
-
+// Connect the barcode inputs on index.html to the product lookup & show/add to/delete from digital list
 // Find the page elements we need
 // document.querySelector("#id") finds the element with that id in index.html.
 
@@ -20,6 +18,15 @@ const barcodeInput = document.querySelector("#barcode-input");
 const lookupButton = document.querySelector("#lookup-button");
 const lookupMessage = document.querySelector("#message"); // lookup status text
 const productResult = document.querySelector("#product-result"); // product details panel
+
+// Logged-in user and pantry
+const userEmail = document.querySelector("#user-email"); // "Logged in as ..."
+const logoutButton = document.querySelector("#logout-button");
+const pantryMessage = document.querySelector("#pantry-message"); // pantry status text
+const pantryList = document.querySelector("#pantry-list"); // <ul> of saved items
+
+// The current user's saved items (filled by loadPantry)
+let pantryItems = [];
 
 // Display helpers
 // Show "Not available" for missing values (null, undefined, or empty text).
@@ -82,7 +89,21 @@ function renderProduct(data) {
   addRow(fields, "Countries sold", product.countries);
   productResult.append(fields);
 
-  // Step 3: add source and link to the full record
+  // Step 3: "Add to my pantry" button (disabled if already saved)
+  const addButton = makeElement("button", "Add to my pantry");
+  addButton.type = "button";
+  const addMessage = makeElement("p");
+  addMessage.setAttribute("role", "status");
+
+  if (isInPantry(data.barcode)) {
+    addButton.textContent = "Already in your pantry";
+    addButton.disabled = true;
+  }
+
+  addButton.addEventListener("click", () => addToPantry(data, addButton, addMessage));
+  productResult.append(addButton, addMessage);
+
+  // Step 4: add source and link to the full record
   const source = makeElement("p", "Source: ", "notice");
   const link = makeElement("a", "Open Food Facts");
   link.href = data.source_url;
@@ -95,9 +116,127 @@ function renderProduct(data) {
   );
   productResult.append(source);
 
+  // Confirm details and check recalls form (matching-submit.js)
   window.attachMatchingForm(productResult, product);
 
-  productResult.hidden = false;
+  productResult.hidden = false; // Show panel
+}
+
+// Login check
+// Send the user to the login page (not logged in, or session expired)
+function goToLogin() {
+  window.location.href = "login.html";
+}
+
+// Pantry
+// The backend saves UPC-A (12 digits) as 13 digits with a leading 0,
+// so compare barcodes the same way here
+function standardBarcode(barcode) {
+  return barcode.length === 12 ? "0" + barcode : barcode;
+}
+
+// True if this barcode is already in the user's pantry
+function isInPantry(barcode) {
+  const code = standardBarcode(barcode);
+  return pantryItems.some((item) => item.barcode === code);
+}
+
+// Get the user's items from the backend and show them
+async function loadPantry() {
+  try {
+    pantryItems = await getFoodItems();
+    renderPantry();
+  } catch (error) {
+    if (error.status === 401) {
+      goToLogin();
+      return;
+    }
+    setMessage(pantryMessage, error.message, true);
+  }
+}
+
+// Draw the pantry list from pantryItems
+function renderPantry() {
+  pantryList.replaceChildren(); // Clear the old list
+
+  if (pantryItems.length === 0) {
+    setMessage(pantryMessage, "Your pantry is empty. Scan or type a barcode to add a product.", false);
+    return;
+  }
+
+  setMessage(pantryMessage, `${pantryItems.length} product(s) saved.`, false);
+
+  for (const item of pantryItems) {
+    const row = makeElement("li", undefined, "pantry-item");
+
+    // Left side: name, then brand / size / barcode / date added
+    const details = makeElement("div");
+    details.append(makeElement("strong", item.product_name || "Unnamed product"));
+
+    const extras = [
+      item.brand,
+      item.package_size,
+      `Barcode ${item.barcode}`,
+      `Added ${new Date(item.created_at).toLocaleDateString()}`,
+    ].filter(Boolean); // Drop missing values
+    details.append(makeElement("p", extras.join(" · "), "pantry-details"));
+
+    // Right side: delete button
+    const deleteButton = makeElement("button", "Delete", "secondary");
+    deleteButton.type = "button";
+    deleteButton.addEventListener("click", () => removeFromPantry(item, deleteButton));
+
+    row.append(details, deleteButton);
+    pantryList.append(row);
+  }
+}
+
+// Save the looked-up product to the pantry
+async function addToPantry(data, button, message) {
+  button.disabled = true;
+  setMessage(message, "Saving...", false);
+
+  try {
+    // Only the shared food-item fields; lot code is asked for later if needed
+    await addFoodItem({
+      barcode: data.barcode,
+      product_name: data.product.product_name,
+      brand: data.product.brand,
+      package_size: data.product.package_size,
+    });
+    button.textContent = "Added to your pantry";
+    setMessage(message, "", false);
+    await loadPantry(); // Refresh the list
+  } catch (error) {
+    if (error.status === 401) {
+      goToLogin();
+      return;
+    }
+    // e.g. 409 "This product is already in your pantry."
+    setMessage(message, error.message, true);
+    button.disabled = error.status === 409; // Keep disabled for duplicates
+  }
+}
+
+// Delete one item after the user confirms
+async function removeFromPantry(item, button) {
+  const name = item.product_name || "this product";
+  if (!window.confirm(`Remove ${name} from your pantry?`)) {
+    return; // User cancelled
+  }
+
+  button.disabled = true;
+  try {
+    await deleteFoodItem(item.id);
+    await loadPantry(); // Refresh the list
+  } catch (error) {
+    if (error.status === 401) {
+      goToLogin();
+      return;
+    }
+    setMessage(pantryMessage, error.message, true);
+    button.disabled = false;
+  }
 }
 
 // Looking up a barcode (typed, photo, or camera)
@@ -209,3 +348,31 @@ stopCameraButton.addEventListener("click", () => {
   cameraButton.hidden = false;
   setMessage(scanMessage, "", false); // Clear the scan message
 });
+
+// Log out: end the session, then go to the login page
+logoutButton.addEventListener("click", async () => {
+  logoutButton.disabled = true;
+  try {
+    await logOut();
+  } catch (error) {
+    // Even if this fails, leave the page; the session expires on its own
+  }
+  goToLogin();
+});
+
+// When the page opens: make sure someone is logged in, then load their pantry
+async function startPage() {
+  try {
+    const user = await getCurrentUser();
+    userEmail.textContent = `Logged in as ${user.email}`;
+    await loadPantry();
+  } catch (error) {
+    if (error.status === 401) {
+      goToLogin(); // Not logged in
+      return;
+    }
+    setMessage(pantryMessage, error.message, true);
+  }
+}
+
+startPage();

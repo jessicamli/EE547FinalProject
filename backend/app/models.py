@@ -137,3 +137,80 @@ class MatchingTask(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+# Following section is for users, login sessions, and pantry items
+class User(Base):
+    """One account. role is "consumer" (default) or "admin"."""
+    
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    email = Column(Text, nullable=False, unique=True)
+    password_hash = Column(Text, nullable=False) # Only store hash (not actual password!)
+    role = Column(Text, nullable=False, default="consumer") # Registration always creates consumers; admins are set in the database
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+class UserSession(Base):
+    """A logged-in browser. The browser's cookie holds the matching token."""
+
+    __tablename__ = "sessions"
+    id = Column(Integer, primary_key=True)
+ 
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"), # Deleting a user also deletes their sessions
+        nullable=False,
+        index=True,
+    )
+
+    # SHA-256 hash of the cookie token (so a database leak can't be used to log in)
+    token_hash = Column(Text, nullable=False, unique=True)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class FoodItem(Base):
+    """One product in one user's digital pantry."""
+
+    __tablename__ = "food_items"
+    id = Column(Integer, primary_key=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    barcode = Column(Text, nullable=False)
+    product_name = Column(Text)
+    brand = Column(Text)
+    package_size = Column(Text)
+
+    # Empty when saved; asked for later only if a recall match needs them
+    lot_code = Column(Text)
+    best_by_date = Column(Date)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+    # Each user can have each product only once
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "barcode",
+            name="uq_food_items_user_barcode",
+        ),
+    )

@@ -1,7 +1,7 @@
 "use strict"; // For reporting common mistakes as errors
 
 // Shared helpers for talking to the FastAPI backend.
-// Authentication (session cookies) will be added here later.
+// Login cookie sent automatically 
 
 // An error that carries the HTTP status so pages can react to it
 class ApiError extends Error {
@@ -51,4 +51,47 @@ async function apiRequest(path, options = {}) {
 // Look up one barcode in Open Food Facts through our backend
 function lookupProduct(barcode) {
   return apiRequest(`/products/${encodeURIComponent(barcode)}`);
+}
+
+// Send JSON to the backend (for POST requests with a body)
+function sendJson(path, method, body) {
+  return apiRequest(path, {
+    method: method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body), // JS object -> JSON text
+  });
+}
+
+// Accounts (see backend/app/api/auth.py)
+// Each returns {id, email, role} for the logged-in user
+function registerAccount(email, password) {
+  return sendJson("/auth/register", "POST", { email: email, password: password });
+}
+
+function logIn(email, password) {
+  return sendJson("/auth/login", "POST", { email: email, password: password });
+}
+
+function logOut() {
+  return apiRequest("/auth/logout", { method: "POST" });
+}
+
+// Throws an ApiError if nobody is logged in
+function getCurrentUser() {
+  return apiRequest("/auth/me");
+}
+
+// Digital pantry (see backend/app/api/food_items.py)
+// Returns a list of the current user's saved items
+function getFoodItems() {
+  return apiRequest("/food-items");
+}
+
+// item: {barcode, product_name, brand, package_size}
+function addFoodItem(item) {
+  return sendJson("/food-items", "POST", item);
+}
+
+function deleteFoodItem(itemId) {
+  return apiRequest(`/food-items/${encodeURIComponent(itemId)}`, { method: "DELETE" });
 }
