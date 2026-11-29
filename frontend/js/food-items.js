@@ -181,12 +181,40 @@ function renderPantry() {
     ].filter(Boolean); // Drop missing values
     details.append(makeElement("p", extras.join(" · "), "pantry-details"));
 
-    // Right side: delete button
+        // Actions for this saved product
+    const actions = makeElement("div", undefined, "button-row");
+
+    const checkButton = makeElement("button", "Check recalls");
+    checkButton.type = "button";
+
+    checkButton.addEventListener("click", () => {
+      productResult.replaceChildren();
+
+      productResult.append(
+        makeElement("h2", item.product_name || "Saved product"),
+        makeElement(
+          "p",
+          "Review this saved product's details before checking recalls."
+        )
+      );
+
+      window.attachMatchingForm(productResult, item);
+
+      productResult.hidden = false;
+      productResult.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+
     const deleteButton = makeElement("button", "Delete", "secondary");
     deleteButton.type = "button";
-    deleteButton.addEventListener("click", () => removeFromPantry(item, deleteButton));
+    deleteButton.addEventListener("click", () =>
+      removeFromPantry(item, deleteButton)
+    );
 
-    row.append(details, deleteButton);
+    actions.append(checkButton, deleteButton);
+    row.append(details, actions);
     pantryList.append(row);
   }
 }
