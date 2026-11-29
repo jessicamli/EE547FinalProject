@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--lot-code", default="")
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--job-id", default=None)
 
     args = parser.parse_args()
 
@@ -29,6 +30,7 @@ def main():
         food_item,
         top_k=args.top_k,
         limit=args.limit,
+        job_id=args.job_id,
     )
 
     print(json.dumps(result, indent=2))
