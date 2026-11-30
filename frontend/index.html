@@ -88,6 +88,40 @@
       <p id="pantry-message" role="status" aria-live="polite"></p>
       <ul id="pantry-list" class="pantry-list"></ul>
     </section>
+        <section class="panel" aria-labelledby="recall-search-heading">
+      <h2 id="recall-search-heading">Browse FDA recalls</h2>
+      <p class="hint">
+        Search stored recall notices, including historical recalls.
+        Leave the search blank to browse all records.
+      </p>
+
+      <form id="recall-search-form">
+        <label for="recall-search-input">
+          Product, company, recall number, or recall reason
+        </label>
+        <div class="lookup-row">
+          <input
+            id="recall-search-input"
+            type="search"
+            maxlength="200"
+            placeholder="e.g. peanut"
+          >
+          <button id="recall-search-button" type="submit">Search recalls</button>
+        </div>
+      </form>
+
+      <p id="recall-search-message" role="status" aria-live="polite"></p>
+      <div id="recall-search-results"></div>
+
+      <div class="button-row">
+        <button id="recall-previous" type="button" class="secondary" disabled>
+          Previous
+        </button>
+        <button id="recall-next" type="button" class="secondary" disabled>
+          Next
+        </button>
+      </div>
+    </section>
   </main>
 </body>
 </html>

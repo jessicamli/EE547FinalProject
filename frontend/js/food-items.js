@@ -487,3 +487,136 @@ async function openSavedMatches(item, button, message) {
     button.disabled = false;
   }
 }
+
+// Browse and search the recall records stored in the database.
+(() => {
+  const form = document.querySelector("#recall-search-form");
+  if (!form) return;
+
+  const input = document.querySelector("#recall-search-input");
+  const searchButton = document.querySelector("#recall-search-button");
+  const message = document.querySelector("#recall-search-message");
+  const results = document.querySelector("#recall-search-results");
+  const previous = document.querySelector("#recall-previous");
+  const next = document.querySelector("#recall-next");
+
+  const pageSize = 5;
+  let offset = 0;
+  let activeTerm = "";
+  let hasMore = false;
+  let loading = false;
+
+  function renderRecall(record) {
+    const card = makeElement("article", undefined, "match-card");
+
+    card.append(
+      makeElement(
+        "h3",
+        record.product_description || "Recall notice"
+      )
+    );
+
+    const fields = makeElement("dl");
+    addRow(fields, "Recall number", record.recall_number);
+    addRow(fields, "Recalling firm", record.recalling_firm);
+    addRow(fields, "Recall reason", record.reason_for_recall);
+    addRow(fields, "Recall status", record.status);
+    addRow(fields, "Report date", record.report_date);
+    card.append(fields);
+
+    const details = makeElement("details");
+    details.append(makeElement("summary", "More details"));
+
+    const extraFields = makeElement("dl");
+    addRow(extraFields, "Classification", record.classification);
+    addRow(extraFields, "Recall initiation date", record.recall_initiation_date);
+    addRow(extraFields, "Lot information", record.code_info);
+    addRow(extraFields, "Distribution", record.distribution_pattern);
+    addRow(extraFields, "Source", record.source);
+
+    details.append(extraFields);
+    card.append(details);
+    return card;
+  }
+
+  async function loadRecalls(requestedOffset, term) {
+    if (loading) return;
+    loading = true;
+
+    searchButton.disabled = true;
+    input.disabled = true;
+    previous.disabled = true;
+    next.disabled = true;
+    setMessage(message, "Loading recalls...", false);
+
+    try {
+      const params = new URLSearchParams({
+        q: term,
+        limit: String(pageSize),
+        offset: String(requestedOffset),
+      });
+
+      const response = await fetch(`/recalls?${params}`, {
+        headers: { Accept: "application/json" },
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data?.detail === "string"
+            ? data.detail
+            : `Unable to load recalls (HTTP ${response.status}).`
+        );
+      }
+
+      if (!Array.isArray(data?.items)) {
+        throw new Error("The server returned an unexpected response.");
+      }
+
+      const cards = data.items.map(renderRecall);
+      results.replaceChildren(...cards);
+
+      offset = requestedOffset;
+      activeTerm = term;
+      hasMore = data.has_more === true;
+
+      setMessage(
+        message,
+        data.items.length
+          ? `Showing records ${offset + 1}–${offset + data.items.length}.`
+          : "No recall notices found for this search.",
+        false
+      );
+    } catch (error) {
+      setMessage(
+        message,
+        error instanceof TypeError
+          ? "Cannot reach the backend. Check that it is running."
+          : error.message,
+        true
+      );
+    } finally {
+      loading = false;
+      searchButton.disabled = false;
+      input.disabled = false;
+      previous.disabled = offset === 0;
+      next.disabled = !hasMore;
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadRecalls(0, input.value.trim());
+  });
+
+  previous.addEventListener("click", () => {
+    loadRecalls(Math.max(0, offset - pageSize), activeTerm);
+  });
+
+  next.addEventListener("click", () => {
+    loadRecalls(offset + pageSize, activeTerm);
+  });
+
+  loadRecalls(0, "");
+})();
