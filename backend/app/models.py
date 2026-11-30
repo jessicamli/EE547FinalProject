@@ -129,7 +129,12 @@ class MatchingTask(Base):
         nullable=True,
         index=True,
     )
-
+    food_item_id = Column(
+        Integer,
+        ForeignKey("food_items.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     payload = Column(JSONB, nullable=False)
     status = Column(Text, nullable=False, default="queued")
     error_message = Column(Text, nullable=True)

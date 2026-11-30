@@ -213,7 +213,19 @@ function renderPantry() {
       removeFromPantry(item, deleteButton)
     );
 
-    actions.append(checkButton, deleteButton);
+    const resultsButton = makeElement("button", "View saved matches");
+    resultsButton.type = "button";
+
+    const resultsMessage = makeElement("p");
+    resultsMessage.setAttribute("role", "status");
+    resultsMessage.setAttribute("aria-live", "polite");
+
+    resultsButton.addEventListener("click", () =>
+      openSavedMatches(item, resultsButton, resultsMessage)
+    );
+
+    details.append(resultsMessage);
+    actions.append(checkButton, resultsButton, deleteButton);
     row.append(details, actions);
     pantryList.append(row);
   }
@@ -404,3 +416,74 @@ async function startPage() {
 }
 
 startPage();
+async function openSavedMatches(item, button, message) {
+  button.disabled = true;
+  setMessage(message, "Checking saved matching results...", false);
+
+  try {
+    const response = await fetch(
+      `/food-items/${encodeURIComponent(item.id)}/matching-job`,
+      {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      }
+    );
+
+    if (response.status === 401) {
+      goToLogin();
+      return;
+    }
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(
+        typeof data?.detail === "string"
+          ? data.detail
+          : `Unable to check results (HTTP ${response.status}).`
+      );
+    }
+
+    if (!data || !Object.prototype.hasOwnProperty.call(data, "job")) {
+      throw new Error("The server returned an unexpected response.");
+    }
+
+    const job = data.job;
+
+    if (!job) {
+      setMessage(
+        message,
+        "No saved matching task for this item yet. " +
+          "Automatic checks will appear after the next recall refresh.",
+        false
+      );
+      return;
+    }
+
+    if (job.status === "succeeded" && job.run_id) {
+      window.location.href =
+        `matches.html?run_id=${encodeURIComponent(job.run_id)}`;
+      return;
+    }
+
+    if (job.status === "failed") {
+      throw new Error(
+        job.error_message || "The latest matching task failed."
+      );
+    }
+
+    // Reuse the existing job-status display and polling on the home page.
+    window.location.href =
+      `index.html?job_id=${encodeURIComponent(job.job_id)}`;
+  } catch (error) {
+    setMessage(
+      message,
+      error instanceof TypeError
+        ? "Cannot reach the backend. Check that it is running."
+        : error.message,
+      true
+    );
+  } finally {
+    button.disabled = false;
+  }
+}

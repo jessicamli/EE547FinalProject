@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import FoodItem, User
+from ..models import FoodItem, User, MatchingTask, MatchingRun
 from ..schemas import FoodItemCreate
 from ..services.lookup import ProductLookupError, clean_barcode, get_barcode_type
 
@@ -125,3 +125,49 @@ def delete_food_item(
 
     # 204 = done
     return Response(status_code=204)
+
+@router.get("/{item_id}/matching-job")
+def get_food_item_matching_job(
+    item_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.get(FoodItem, item_id)
+
+    if item is None or item.user_id != user.id:
+        raise HTTPException(
+            status_code=404,
+            detail="Food item not found.",
+        )
+
+    task = db.scalar(
+        select(MatchingTask)
+        .where(
+            MatchingTask.food_item_id == item.id,
+            MatchingTask.user_id == user.id,
+        )
+        .order_by(
+            MatchingTask.created_at.desc(),
+            MatchingTask.id.desc(),
+        )
+        .limit(1)
+    )
+
+    if task is None:
+        return {
+            "food_item_id": item.id,
+            "job": None,
+        }
+
+    completed = db.get(MatchingRun, task.id) is not None
+
+    return {
+        "food_item_id": item.id,
+        "job": {
+            "job_id": task.id,
+            "status": "succeeded" if completed else task.status,
+            "run_id": task.id if completed else None,
+            "error_message": None if completed else task.error_message,
+            "created_at": task.created_at,
+        },
+    }

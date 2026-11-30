@@ -23,6 +23,17 @@ def main():
             ON matching_tasks (user_id)
         """))
 
+        connection.execute(text("""
+            ALTER TABLE matching_tasks
+            ADD COLUMN IF NOT EXISTS food_item_id INTEGER
+            REFERENCES food_items(id) ON DELETE SET NULL
+        """))
+
+        connection.execute(text("""
+            CREATE INDEX IF NOT EXISTS ix_matching_tasks_food_item_id
+            ON matching_tasks (food_item_id)
+        """))
+
     print("Task ownership migration completed.")
 
 
