@@ -69,10 +69,39 @@
         <button id="lookup-button" type="submit">Look up product</button>
       </div>
       <p class="hint">12 digits for UPC-A or 13 digits for EAN-13. Spaces and dashes are okay.</p>
+    
+      <!-- For products Open Food Facts doesn't have (also opens automatically when a lookup fails) -->
+      <button id="manual-button" type="button" class="secondary">Enter details manually</button>
     </form>
 
     <p id="message" role="status" aria-live="polite"></p>
 
+    <!-- Manual entry: save a product without Open Food Facts (filled in by food-items.js) -->
+    <section id="manual-entry" class="panel" hidden>
+      <h2>Enter product details</h2>
+      <p class="hint">Copy these from the package. The product name is needed to check recalls.</p>
+ 
+      <form id="manual-form" class="edit-item-form">
+        <label for="manual-barcode">Barcode (UPC-A or EAN-13)</label>
+        <input id="manual-barcode" inputmode="numeric" autocomplete="off" maxlength="17" required>
+ 
+        <label for="manual-name">Product name</label>
+        <input id="manual-name" maxlength="500" required>
+ 
+        <label for="manual-brand">Brand</label>
+        <input id="manual-brand" maxlength="300">
+ 
+        <label for="manual-size">Package size</label>
+        <input id="manual-size" maxlength="200" placeholder="e.g. 400 g">
+ 
+        <div class="button-row">
+          <button id="manual-save-button" type="submit">Save to my pantry</button>
+          <button id="manual-cancel-button" type="button" class="secondary">Cancel</button>
+        </div>
+        <p id="manual-message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+ 
     <!-- Filled in by food-items.js after a successful lookup -->
     <section id="product-result" class="panel" hidden></section>
     <section

@@ -19,6 +19,18 @@ const lookupButton = document.querySelector("#lookup-button");
 const lookupMessage = document.querySelector("#message"); // lookup status text
 const productResult = document.querySelector("#product-result"); // product details panel
 
+// Manual entry (for products Open Food Facts doesn't have)
+const manualButton = document.querySelector("#manual-button"); // "Enter details manually"
+const manualEntry = document.querySelector("#manual-entry"); // the manual entry panel
+const manualForm = document.querySelector("#manual-form");
+const manualBarcode = document.querySelector("#manual-barcode");
+const manualName = document.querySelector("#manual-name");
+const manualBrand = document.querySelector("#manual-brand");
+const manualSize = document.querySelector("#manual-size");
+const manualSaveButton = document.querySelector("#manual-save-button");
+const manualCancelButton = document.querySelector("#manual-cancel-button");
+const manualMessage = document.querySelector("#manual-message");
+
 // Logged-in user and pantry
 const userEmail = document.querySelector("#user-email"); // "Logged in as ..."
 const logoutButton = document.querySelector("#logout-button");
@@ -401,6 +413,77 @@ async function removeFromPantry(item, button) {
   }
 }
 
+// Manual entry
+// Open the manual entry form, with the barcode filled in if we have one
+function showManualEntry(barcode) {
+  productResult.hidden = true; // Hide any old lookup result
+  manualBarcode.value = barcode || "";
+  setMessage(manualMessage, "", false);
+  manualEntry.hidden = false;
+ 
+  // Put the cursor where the user needs to type next
+  if (manualBarcode.value) {
+    manualName.focus();
+  } else {
+    manualBarcode.focus();
+  }
+}
+ 
+// Close and clear the manual entry form
+function hideManualEntry() {
+  manualForm.reset(); // Empty every input
+  setMessage(manualMessage, "", false);
+  manualEntry.hidden = true;
+}
+ 
+// Save the typed-in product to the pantry (same endpoint as a looked-up product)
+async function saveManualItem() {
+  // Step 1: check the barcode and name before calling the backend
+  const barcode = cleanBarcode(manualBarcode.value);
+  manualBarcode.value = barcode;
+ 
+  const problem = validateBarcode(barcode);
+  if (problem) {
+    setMessage(manualMessage, problem, true);
+    manualBarcode.focus();
+    return;
+  }
+ 
+  if (manualName.value.trim() === "") {
+    setMessage(manualMessage, "Enter the product name so it can be checked against recalls.", true);
+    manualName.focus();
+    return;
+  }
+ 
+  // Step 2: save it; the backend starts a recall check right away
+  manualSaveButton.disabled = true;
+  setMessage(manualMessage, "Saving...", false);
+ 
+  try {
+    const saved = await addFoodItem({
+      barcode: barcode,
+      product_name: manualName.value,
+      brand: manualBrand.value,
+      package_size: manualSize.value,
+    });
+ 
+    // Step 3: close the form and show the new item in the pantry
+    itemNotices[saved.id] = matchingNotice(saved.matching_job, "Added.");
+    hideManualEntry();
+    setMessage(lookupMessage, `Saved ${saved.product_name} to your pantry.`, false);
+    await loadPantry();
+  } catch (error) {
+    if (error.status === 401) {
+      goToLogin();
+      return;
+    }
+    // e.g. 409 "This product is already in your pantry."
+    setMessage(manualMessage, error.message, true);
+  } finally {
+    manualSaveButton.disabled = false;
+  }
+}
+
 // Looking up a barcode (typed, photo, or camera)
 async function runLookup(rawText) { // async for waiting backend response
   // Step 1: clean and validate before calling the backend
@@ -408,6 +491,7 @@ async function runLookup(rawText) { // async for waiting backend response
   const barcode = cleanBarcode(rawText);
   barcodeInput.value = barcode;
   productResult.hidden = true; // Hide any old result
+  manualEntry.hidden = true; // Hide the manual form from a previous lookup
 
   const problem = validateBarcode(barcode);
   if (problem) {
@@ -430,6 +514,13 @@ async function runLookup(rawText) { // async for waiting backend response
     // Step 3: show the backend's message (not found, rate limited, etc.)
     // api.js already turned the response into a friendly error.message
     setMessage(lookupMessage, error.message, true);
+
+    // Not in Open Food Facts or Open Food Facts is down
+    // open the manual form so the user can still save the product
+    if (error.status === 404 || error.status === 502 || error.status === 503) {
+      showManualEntry(barcode);
+    }
+
   } finally {
     // Runs on success or error: turn the button back on
     lookupButton.disabled = false;
@@ -510,6 +601,20 @@ stopCameraButton.addEventListener("click", () => {
   cameraButton.hidden = false;
   setMessage(scanMessage, "", false); // Clear the scan message
 });
+
+// Manual entry buttons
+// "Enter details manually": open the form with whatever barcode was typed
+manualButton.addEventListener("click", () => {
+  showManualEntry(cleanBarcode(barcodeInput.value));
+});
+ 
+// Save / Cancel on the manual form
+manualForm.addEventListener("submit", (event) => {
+  event.preventDefault(); // Stop the page from reloading
+  saveManualItem();
+});
+ 
+manualCancelButton.addEventListener("click", hideManualEntry);
 
 // Log out: end the session, then go to the login page
 logoutButton.addEventListener("click", async () => {

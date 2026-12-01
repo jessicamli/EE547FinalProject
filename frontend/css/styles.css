@@ -408,3 +408,8 @@
 .lookup-page .edit-item-form .hint {
   margin: -8px 0 12px;
 }
+
+/* "Enter details manually" button under the barcode hint */
+.lookup-page #manual-button {
+  margin-top: 12px;
+}

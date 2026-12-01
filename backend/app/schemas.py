@@ -12,11 +12,12 @@ class Credentials(BaseModel):
 
 # Body for POST /food-items
 # NOTE: Lot code and best-by date are not sent here; they are asked for later only if a recall match needs them.
+# Same length limits as the matching worker (workers/matching_worker.py)
 class FoodItemCreate(BaseModel):
     barcode: str = Field(max_length=20)
     product_name: str | None = Field(default=None, max_length=500)
-    brand: str | None = Field(default=None, max_length=500)
-    package_size: str | None = Field(default=None, max_length=100)
+    brand: str | None = Field(default=None, max_length=300)
+    package_size: str | None = Field(default=None, max_length=200)
 
 # Body for PATCH /food-items/{item_id} (editing a saved item)
 # The edit form always sends every field, so a blank field clears that value
