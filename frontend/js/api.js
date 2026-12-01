@@ -88,8 +88,16 @@ function getFoodItems() {
 }
 
 // item: {barcode, product_name, brand, package_size}
+// Returns the saved item plus matching_job (the recall check started for it)
 function addFoodItem(item) {
   return sendJson("/food-items", "POST", item);
+}
+
+// Edit a saved item and re-check recalls if matching fields changed
+// fields: {product_name, brand, package_size, lot_code, best_by_date}
+// Returns the updated item plus matching_job (null if nothing to re-check)
+function updateFoodItem(itemId, fields) {
+  return sendJson(`/food-items/${encodeURIComponent(itemId)}`, "PATCH", fields);
 }
 
 function deleteFoodItem(itemId) {

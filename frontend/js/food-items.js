@@ -28,6 +28,9 @@ const pantryList = document.querySelector("#pantry-list"); // <ul> of saved item
 // The current user's saved items (filled by loadPantry)
 let pantryItems = [];
 
+// Message to show under an item after it is saved or edited, by item id
+let itemNotices = {};
+
 // Display helpers
 // Show "Not available" for missing values (null, undefined, or empty text).
 function showValue(value) {
@@ -141,6 +144,104 @@ function isInPantry(barcode) {
   return pantryItems.some((item) => item.barcode === code);
 }
 
+// Turn the matching job returned after saving/editing into a message
+function matchingNotice(job, savedText) {
+  if (!job) {
+    return savedText;
+  }
+  if (job.status === "submission_unknown") {
+    return `${savedText} The recall check could not be sent to the queue yet. ` +
+      "Click \"View saved matches\" to resend it.";
+  }
+  return `${savedText} Recall check started. ` +
+    "Click \"View saved matches\" to follow it.";
+}
+ 
+// Make one labelled text input for the edit form
+function makeEditField(form, label, value, type, idPrefix) {
+  const input = makeElement("input");
+  input.type = type;
+  input.id = `${idPrefix}-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+  input.value = value || "";
+ 
+  const fieldLabel = makeElement("label", label);
+  fieldLabel.htmlFor = input.id; // Clicking the label focuses the input
+ 
+  form.append(fieldLabel, input);
+  return input;
+}
+ 
+// Build the hidden "Edit" form for one pantry item
+function makeEditForm(item) {
+  const form = makeElement("form", undefined, "edit-item-form");
+  form.hidden = true; // Shown when "Edit" is clicked
+  const idPrefix = `edit-${item.id}`;
+ 
+  // Step 1: one input per editable field, filled with the saved values
+  const nameInput = makeEditField(form, "Product name", item.product_name, "text", idPrefix);
+  nameInput.required = true; // Matching needs a name
+  const brandInput = makeEditField(form, "Brand", item.brand, "text", idPrefix);
+  const sizeInput = makeEditField(form, "Package size", item.package_size, "text", idPrefix);
+  const lotInput = makeEditField(form, "Lot code", item.lot_code, "text", idPrefix);
+ 
+  // Same length limits as the backend (schemas.py FoodItemUpdate)
+  nameInput.maxLength = 500;
+  brandInput.maxLength = 300;
+  sizeInput.maxLength = 200;
+  lotInput.maxLength = 300;
+  form.append(makeElement("p", "Printed on the package, often near the best-by date.", "hint"));
+  const bestByInput = makeEditField(form, "Best-by date", item.best_by_date, "date", idPrefix);
+ 
+  // Step 2: Save / Cancel buttons and a status line
+  const buttons = makeElement("div", undefined, "button-row");
+  const saveButton = makeElement("button", "Save changes");
+  saveButton.type = "submit";
+  const cancelButton = makeElement("button", "Cancel", "secondary");
+  cancelButton.type = "button";
+  buttons.append(saveButton, cancelButton);
+ 
+  const formMessage = makeElement("p");
+  formMessage.setAttribute("role", "status");
+  form.append(buttons, formMessage);
+ 
+  // Cancel: hide the form (the next redraw resets the values)
+  cancelButton.addEventListener("click", () => {
+    form.hidden = true;
+  });
+ 
+  // Step 3: send the changes; the backend re-checks recalls if needed
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault(); // Stop the page from reloading
+    saveButton.disabled = true;
+    setMessage(formMessage, "Saving...", false);
+ 
+    try {
+      const result = await updateFoodItem(item.id, {
+        product_name: nameInput.value,
+        brand: brandInput.value,
+        package_size: sizeInput.value,
+        lot_code: lotInput.value,
+        best_by_date: bestByInput.value || null, // Empty date box -> no date
+      });
+ 
+      // matching_job is null when no matching field changed
+      itemNotices[item.id] = result.matching_job
+        ? matchingNotice(result.matching_job, "Changes saved.")
+        : "Changes saved. Nothing used for recall matching changed, so no new check was needed.";
+      await loadPantry(); // Redraw the list with the new values
+    } catch (error) {
+      if (error.status === 401) {
+        goToLogin();
+        return;
+      }
+      setMessage(formMessage, error.message, true);
+      saveButton.disabled = false;
+    }
+  });
+ 
+  return form;
+}
+
 // Get the user's items from the backend and show them
 async function loadPantry() {
   try {
@@ -176,6 +277,8 @@ function renderPantry() {
     const extras = [
       item.brand,
       item.package_size,
+      item.lot_code ? `Lot ${item.lot_code}` : null,
+      item.best_by_date ? `Best by ${item.best_by_date}` : null,
       `Barcode ${item.barcode}`,
       `Added ${new Date(item.created_at).toLocaleDateString()}`,
     ].filter(Boolean); // Drop missing values
@@ -224,8 +327,21 @@ function renderPantry() {
       openSavedMatches(item, resultsButton, resultsMessage)
     );
 
-    details.append(resultsMessage);
-    actions.append(checkButton, resultsButton, deleteButton);
+    // Show the message from the last save/edit of this item, if any
+    if (itemNotices[item.id]) {
+      setMessage(resultsMessage, itemNotices[item.id], false);
+    }
+ 
+    // Edit: show/hide the form for changing details or adding a lot code
+    const editForm = makeEditForm(item);
+    const editButton = makeElement("button", "Edit", "secondary");
+    editButton.type = "button";
+    editButton.addEventListener("click", () => {
+      editForm.hidden = !editForm.hidden;
+    });
+ 
+    details.append(resultsMessage, editForm);
+    actions.append(checkButton, resultsButton, editButton, deleteButton);
     row.append(details, actions);
     pantryList.append(row);
   }
@@ -238,7 +354,7 @@ async function addToPantry(data, button, message) {
 
   try {
     // Only the shared food-item fields; lot code is asked for later if needed
-    await addFoodItem({
+    const saved = await addFoodItem({
       barcode: data.barcode,
       product_name: data.product.product_name,
       brand: data.product.brand,
@@ -246,7 +362,13 @@ async function addToPantry(data, button, message) {
     });
     button.textContent = "Added to your pantry";
     setMessage(message, "", false);
-    await loadPantry(); // Refresh the list
+
+    // The backend starts a recall check right away (none if there is no product name)
+    itemNotices[saved.id] = saved.matching_job
+      ? matchingNotice(saved.matching_job, "Added.")
+      : "Added. Add a product name with \"Edit\" so it can be checked against recalls.";
+    
+      await loadPantry(); // Refresh the list
   } catch (error) {
     if (error.status === 401) {
       goToLogin();

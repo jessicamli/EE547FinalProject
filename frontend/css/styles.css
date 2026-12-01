@@ -389,3 +389,22 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
+/* Edit form inside a pantry item (food-items.js makeEditForm) */
+.lookup-page .edit-item-form {
+  margin-top: 12px;
+  padding: 16px;
+  background: #f4f7fb;
+  border-radius: 8px;
+}
+ 
+.lookup-page .edit-item-form input {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+}
+ 
+/* Lot code hint sits right under its input */
+.lookup-page .edit-item-form .hint {
+  margin: -8px 0 12px;
+}
